@@ -573,7 +573,10 @@ callEnded.style.display =
             remoteVideo.srcObject = null;
 
         }
-
+if (new URLSearchParams(location.search).get("accept") === "1") {
+    history.replaceState(null, "", location.pathname);
+    acceptCall.onclick();
+}
     </script>
 
 </body>

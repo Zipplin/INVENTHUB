@@ -1,0 +1,50 @@
+<dialog id="ringDialog" aria-labelledby="ringText"
+    style="border:none; border-radius:16px; padding:28px; width:min(320px, 85vw); text-align:center; box-shadow:0 20px 50px rgba(0,0,0,.3);">
+    <p id="ringText" style="font-size:18px; margin:0 0 20px;"></p>
+    <button type="button" id="ringDecline"
+        style="padding:12px 22px; border:none; border-radius:999px; background:#dc2626; color:#fff; font-size:15px; cursor:pointer;">Decline</button>
+    <button type="button" id="ringAccept"
+        style="padding:12px 22px; margin-left:12px; border:none; border-radius:999px; background:#16a34a; color:#fff; font-size:15px; cursor:pointer;">Accept</button>
+</dialog>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(function () {
+    const socket = io();
+    const dialog = document.getElementById("ringDialog");
+    let roomId = null;
+    let timeout = null;
+
+    function close() {
+        clearTimeout(timeout);
+        roomId = null;
+        if (dialog.open) dialog.close();
+    }
+
+    socket.on("ring", (call) => {
+        roomId = call.roomId;
+        document.getElementById("ringText").textContent =
+            "📹 " + call.callerName + " is video calling you";
+        if (!dialog.open) dialog.showModal();
+        clearTimeout(timeout);
+        timeout = setTimeout(decline, 30000); // no answer after 30s
+    });
+
+    socket.on("ring-stop", (stopped) => {
+        if (stopped === roomId) close();
+    });
+
+    function decline() {
+        if (roomId) socket.emit("decline-call", roomId);
+        close();
+    }
+
+    document.getElementById("ringDecline").onclick = decline;
+    dialog.addEventListener("cancel", (e) => { e.preventDefault(); decline(); });
+
+    document.getElementById("ringAccept").onclick = () => {
+        clearTimeout(timeout);
+        window.location.href = "/video-call/" + encodeURIComponent(roomId) + "?accept=1";
+    };
+})();
+</script>

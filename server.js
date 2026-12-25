@@ -184,18 +184,28 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.static("public"));
 app.use(express.json());
 app.set("trust proxy", 1);
-app.use(session({
+const sessionMiddleware = session({
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
-    cookie: {
-        secure: true,
-        httpOnly: true,
-        sameSite: "lax"
-    }
-}));
+    cookie: { secure: true, httpOnly: true, sameSite: "lax" }
+});
+app.use(sessionMiddleware);
+io.engine.use(sessionMiddleware);
 // Serve static files
-app.use(express.static(__dirname));
+const rootFiles = [
+    "/login.html",
+    "/register.html",
+    "/forgot-password.html",
+    "/upload.html",
+    "/profile.html",
+    "/index.html",
+    "/style.css"
+];
+
+app.get(rootFiles, (req, res) => {
+    res.sendFile(path.join(__dirname, req.path));
+});
 
 // If an account gets suspended while the person is already logged
 // in, this ends their session on their very next request instead
@@ -559,23 +569,7 @@ app.post(
 // =======================
 // Start Server
 // =======================
-app.get("/users", (req, res) => {
 
-    if (!req.session.user) {
-        return res.redirect("/login.html");
-    }
-
-    db.all("SELECT * FROM users", [], (err, rows) => {
-
-        if (err) {
-            return res.send(err.message);
-        }
-
-        res.json(rows);
-
-    });
-
-});
 app.get("/dashboard", (req, res) => {
     if (!req.session.user) {
         return res.redirect("/login.html");
@@ -2098,71 +2092,7 @@ app.post("/ai", (req, res) => {
 // Video Call - Socket.IO
 // =======================
 
-io.on("connection", (socket) => {
-socket.on("call-user", (roomId) => {
-
-    console.log("📞 Call request received for room:", roomId);
-
-    socket.to(roomId).emit("incoming-call");
-
-});
-socket.on("accept-call", (roomId) => {
-
-    socket.to(roomId).emit("call-accepted");
-
-});
-socket.on("decline-call", (roomId) => {
-    socket.to(roomId).emit("call-declined");
-});
-    console.log("📞 Video call socket connected:", socket.id);
-
-    socket.on("join-call", (roomId) => {
-
-        socket.join(roomId);
-
-        console.log(
-            `📹 Socket ${socket.id} joined call room ${roomId}`
-        );
-
-        socket.to(roomId).emit("user-joined", socket.id);
-
-    });
-
-    socket.on("offer", ({ roomId, offer }) => {
-
-        socket.to(roomId).emit("offer", offer);
-
-    });
-
-    socket.on("answer", ({ roomId, answer }) => {
-
-        socket.to(roomId).emit("answer", answer);
-
-    });
-
-    socket.on("ice-candidate", ({ roomId, candidate }) => {
-
-        socket.to(roomId).emit("ice-candidate", candidate);
-
-    });
-
-    socket.on("end-call", (roomId) => {
-
-        socket.to(roomId).emit("call-ended");
-
-    });
-
-    socket.on("disconnect", () => {
-
-        console.log(
-            "📞 Video call socket disconnected:",
-            socket.id
-        );
-
-    });
-
-});
-
+require("./call-signaling")(io);
 
 // =======================
 // Video Call Page
