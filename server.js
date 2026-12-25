@@ -242,10 +242,8 @@ app.use((req, res, next) => {
 // =======================
 // Home Page
 // =======================
-app.get("/", (req, res) => {
-
-    res.render("home");
-
+ app.get("/", (req, res) => {
+    res.sendFile(path.join(__dirname, "index.html"));
 });
 
 // =======================
